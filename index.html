@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>알 부화 & 배틀 RPG</title>
+    <style>
+        /* --- 공통 스타일 --- */
+        body {
+            font-family: 'Arial', sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            transition: background-color 0.5s;
+        }
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background-color: transparent;
+        }
+        .screen {
+            display: none;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 5;
+        }
+
+        /* --- 1. 홈/클리커 화면 스타일 (갈색 배경) --- */
+        #home-screen {
+            background-color: #8B4513; /* 갈색 (SaddleBrown) */
+            color: white;
+            display: flex; 
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%; 
+        }
+        #egg-area {
+            font-size: 15vw; 
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        #egg-area:active {
+            transform: scale(0.95);
+        }
+        #top-ui {
+            position: absolute;
+            top: 10px;
+            width: 90%;
+            display: flex;
+            justify-content: space-around; 
+            font-size: 1.2em;
+            z-index: 10;
+        }
+        /* Top UI 항목 간의 간격 조정 */
+        #top-ui > div {
+            flex-grow: 1;
+            text-align: center;
+        }
+        #money-display { color: #FFD700; font-weight: bold; }
+        
+        /* --- 버튼 및 메뉴 (하단 배치) --- */
+        .action-button { /* 버튼 공통 스타일 */
+            position: absolute; /* 절대 위치 */
+            padding: 10px 15px;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            z-index: 20;
+            min-width: 150px;
+        }
+        
+        /* 속성 뽑기 버튼 (하단 왼쪽) */
+        #attribute-gacha {
+            background-color: #4CAF50; /* 초록색 */
+            bottom: 20px;
+            left: 20px;
+        }
+        
+        /* 배틀 진입 버튼 (하단 오른쪽) */
+        #enter-battle-button {
+            background-color: #3f51b5; /* 파란색 */
+            bottom: 20px;
+            right: 20px;
+        }
+
+        /* 게임 재설정 버튼 (왼쪽 위) */
+        #reset-button {
+            background-color: #f44336; /* 빨간색 */
+            top: 20px;
+            left: 20px;
+            position: absolute;
+            min-width: 100px;
+        }
+        
+        .action-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        #animal-info {
+            background-color: rgba(0, 0, 0, 0.3);
+            padding: 10px;
+            border-radius: 5px;
+        }
+        
+        /* 배틀 화면 홈 버튼 */
+        #exit-battle-button {
+            background-color: #3f51b5; 
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            padding: 10px 15px;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            z-index: 20;
+        }
+
+
+        /* --- 2. 배틀 화면 스타일 --- */
+        #battle-screen {
+            background-color: #F5DEB3; /* 살색 계열 (Wheat) */
+            color: #333;
+        }
+        #battle-area {
+            width: 90%;
+            height: 90%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .ai-zone, .player-zone {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            padding: 10px 0;
+            background-color: rgba(255, 255, 255, 0.5);
+            border-radius: 10px;
+        }
+        .ai-zone { order: 1; margin-top: 20px; } 
+        .player-zone { order: 3; margin-bottom: 20px; } 
+        .animal-icon { font-size: 8vw; margin-bottom: 5px; }
+        .hp-bar {
+            width: 80%;
+            max-width: 250px;
+            height: 25px;
+            background-color: #ccc;
+            border: 2px solid #333;
+            border-radius: 5px;
+            margin-bottom: 5px;
+        }
+        .hp-fill {
+            height: 100%;
+            background-color: red;
+            transition: width 0.5s;
+            border-radius: 3px;
+        }
+        .status-text { font-size: 1.1em; font-weight: bold; }
+        
+        /* 스킬 버튼 */
+        #skill-buttons {
+            order: 2; 
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin: 20px 0;
+            width: 80%;
+            max-width: 300px;
+        }
+        .skill-button {
+            padding: 15px 20px;
+            background-color: #f44336; 
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.2em;
+            transition: background-color 0.1s, transform 0.1s;
+        }
+        .skill-button:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+        .skill-button:disabled {
+            background-color: #ffcdd2;
+            cursor: not-allowed;
+            position: relative;
+        }
+        .cooldown-text {
+            color: black;
+            font-size: 0.9em;
+            font-weight: normal;
+        }
+
+        #battle-log {
+            width: 90%;
+            max-height: 150px;
+            overflow-y: auto;
+            border: 2px solid #333;
+            padding: 10px;
+            margin-top: 10px;
+            background-color: rgba(255, 255, 255, 0.9);
+            text-align: left;
+            order: 4; 
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+        #battle-log div { margin-bottom: 3px; }
+
+        /* --- ✨ 승패 배너 스타일 --- */
+        #battle-result-banner {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 20px 40px;
+            border-radius: 15px;
+            color: white;
+            font-size: 2em;
+            font-weight: bold;
+            display: none;
+            z-index: 20;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            animation: fadeInOut 1.5s ease-in-out forwards;
+        }
+        .win-banner {
+            background-color: #4CAF50; 
+            border: 5px solid #388E3C;
+        }
+        .lose-banner {
+            background-color: #F44336; 
+            border: 5px solid #D32F2F;
+        }
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(1.1); }
+        }
+    </style>
+</head>
+<body onload="loadGame()">
+
+    <audio id="game-bgm" loop autoplay>
+        <source src="game_bgm.mp3" type="audio/mpeg">
+        <source src="game_bgm.ogg" type="audio/ogg">
+        브라우저가 오디오 태그를 지원하지 않습니다.
+    </audio>
+
+    <div id="game-container">
+        <div id="home-screen" class="screen">
+            <div id="top-ui">
+                <div id="touch-count-display">터치: <span id="touch-count">0</span>회</div>
+                
+                <div id="money-display">클릭: <span id="money-count">0</span></div>
+            </div>
+            
+            <div id="egg-area" onclick="clickEgg()">🪺</div>
+            
+            <div id="animal-status" style="margin-top: 20px; font-size: 1.2em;">
+                <span id="current-animal-icon">...</span> 
+                <span id="current-animal-name">알을 부화시켜 주세요!</span>
+                <div id="animal-info"></div> 
+            </div>
+
+            <button id="reset-button" class="action-button" onclick="resetGame()">
+                🗑️ 게임 재설정
+            </button>
+            
+            <button id="attribute-gacha" class="action-button" onclick="rollAttribute()">
+                ✨ 속성 뽑기 (3,000 클릭)
+            </button>
+
+            <button id="enter-battle-button" class="action-button" onclick="enterBattle()">
+                ⚔️ 배틀장 진입
+            </button>
+        </div>
+
+        <div id="battle-screen" class="screen">
+            <button id="exit-battle-button" onclick="exitBattle()">
+                🏠 홈으로
+            </button>
+            <div id="battle-area">
+                
+                <div class="ai-zone">
+                    <div id="ai-icon" class="animal-icon">?</div>
+                    <div id="ai-name" class="status-text">AI 상대</div>
+                    <div class="hp-bar"><div id="ai-hp-fill" class="hp-fill"></div></div>
+                    <div id="ai-hp-text" class="status-text">HP: 0/0</div>
+                </div>
+
+                <div id="skill-buttons">
+                    </div>
+
+                <div class="player-zone">
+                    <div id="player-icon" class="animal-icon">?</div>
+                    <div id="player-name" class="status-text">나의 동물</div>
+                    <div class="hp-bar"><div id="player-battle-hp-fill" class="hp-fill"></div></div>
+                    <div id="player-battle-hp-text" class="status-text">HP: 0/0</div>
+                </div>
+            </div>
+            
+            <div id="battle-log">전투 로그</div>
+            
+            <div id="battle-result-banner" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. 데이터 및 변수 설정 ---
+        const EGG_HATCH_COST = 30000;
+        const ATTRIBUTE_COST = 3000;
+        
+        // AI와 플레이어의 고정된 배틀 체력
+        const FIXED_BATTLE_HP = 20000; 
+        const SKILL_COOLDOWN = 1000; // 1초 (밀리초)
+
+        let money = 0;
+        let totalClicks = 0; 
+        let lastSkillTime = 0;
+        let isPlayerTurn = true;
+        let isBattleActive = false;
+        let playerBattleCurrentHp = 0; 
+        let bgm;
+
+        // 내 동물 데이터 (클리커 레벨링 용도로 사용)
+        let playerAnimal = {
+            icon: '🪺', name: '알', rarity: 'None', baseHp: 10, currentHp: 10, maxHp: 10, hpBonus: 0, attribute: '없음', skill: '없음', skillDamage: 0
+        };
+
+        // AI 동물 데이터 
+        let aiAnimal = {
+            icon: '?', name: 'AI', currentHp: FIXED_BATTLE_HP, maxHp: FIXED_BATTLE_HP, skill: 'AI 공격', skillDamage: 0 
+        };
+
+        const ANIMALS = [
+            { icon: '🍜', name: '진라면', rarity: '초희귀', prob: 0.5, skill: '뜨거운 물 붓기', damage: 7000 },
+            { icon: '🦄', name: '유니콘', rarity: '전설', prob: 1, skill: '가짜 환상', damage: 5000 },
+            { icon: '🐉', name: '용', rarity: '희귀', prob: 5, skill: '불뿜기', damage: 1000 },
+            { icon: '🦌', name: '사슴', rarity: '고급', prob: 10, skill: '찌르기', damage: 300 },
+            { icon: '🐵', name: '원숭이', rarity: '일반', prob: 15, skill: '티배깅', damage: 200 },
+            { icon: '🐸', name: '개구리', rarity: '일반', prob: 20, skill: '싸다구', damage: 100 },
+            { icon: '🐰', name: '토끼', rarity: '일반', prob: 25, skill: '할퀴기', damage: 50 }
+        ]; 
+
+        const ATTRIBUTES = [
+            { name: '물', prob: 20 },
+            { name: '풀', prob: 10 },
+            { name: '전기', prob: 5 },
+            { name: '불', prob: 1 }
+        ]; 
+        
+        const totalAnimalProb = ANIMALS.reduce((sum, animal) => sum + animal.prob, 0);
+        
+        // --- 2. 초기화 및 세이브/로드 ---
+        
+        function initializeVariables() {
+            money = 0;
+            totalClicks = 0;
+            lastSkillTime = 0;
+            isPlayerTurn = true;
+            isBattleActive = false;
+            playerBattleCurrentHp = 0;
+            playerAnimal = {
+                icon: '🪺', name: '알', rarity: 'None', baseHp: 10, currentHp: 10, maxHp: 10, hpBonus: 0, attribute: '없음', skill: '없음', skillDamage: 0
+            };
+            aiAnimal = {
+                icon: '?', name: 'AI', currentHp: FIXED_BATTLE_HP, maxHp: FIXED_BATTLE_HP, skill: 'AI 공격', skillDamage: 0
+            };
+        }
+        
+        function saveGame() {
+            const gameData = {
+                money: money,
+                totalClicks: totalClicks, 
+                playerAnimal: playerAnimal 
+            };
+            localStorage.setItem('animalBattleSave', JSON.stringify(gameData));
+        }
+
+        function loadGame() {
+            bgm = document.getElementById('game-bgm');
+            if (bgm) {
+                 bgm.play().catch(e => console.log("BGM 자동 재생 실패 (사용자 상호작용 필요):", e));
+            }
+
+            initializeVariables(); 
+            
+            const savedData = localStorage.getItem('animalBattleSave');
+
+            if (savedData) {
+                const gameData = JSON.parse(savedData);
+                money = gameData.money || 0;
+                totalClicks = gameData.totalClicks || 0; 
+                
+                if (gameData.playerAnimal) {
+                    playerAnimal = gameData.playerAnimal;
+                    const animalData = ANIMALS.find(a => a.name === playerAnimal.name);
+                    // 저장된 동물의 스킬/데미지가 최신 데이터와 일치하도록 보정
+                    if (animalData) {
+                         playerAnimal.skill = animalData.skill;
+                         playerAnimal.skillDamage = animalData.damage;
+                    }
+                    if (playerAnimal.currentHp > playerAnimal.maxHp) {
+                        playerAnimal.currentHp = playerAnimal.maxHp;
+                    }
+                }
+            }
+            // 배틀 체력은 로드 시 항상 풀로 설정
+            playerBattleCurrentHp = FIXED_BATTLE_HP;
+            updateDisplay();
+        }
+        
+        function resetGame() {
+            if (confirm("정말로 게임 데이터를 초기화하시겠습니까? 모든 진행 상황이 사라집니다.")) {
+                localStorage.removeItem('animalBattleSave');
+                initializeVariables(); 
+                loadGame(); 
+                alert("게임이 초기화되었습니다.");
+            }
+        }
+        
+        // --- 3. 유틸리티 및 UI ---
+        
+        function updateDisplay() {
+            document.getElementById('money-count').innerText = money.toLocaleString();
+            document.getElementById('touch-count').innerText = totalClicks.toLocaleString(); 
+            
+            document.getElementById('egg-area').innerText = playerAnimal.icon;
+            document.getElementById('current-animal-icon').innerText = playerAnimal.icon;
+            document.getElementById('current-animal-name').innerText = playerAnimal.name;
+            
+            // 홈 화면 정보 표시
+            let infoHTML = '';
+            if (playerAnimal.name === '알') {
+                const remaining = Math.max(0, EGG_HATCH_COST - totalClicks);
+                infoHTML = `<p>🥚 부화까지: ${remaining.toLocaleString()} 클릭 남음</p>`;
+            } else {
+                infoHTML = `
+                    <p>⭐ 희귀도: ${playerAnimal.rarity} | 속성: ${playerAnimal.attribute}</p>
+                    <p>💰 레벨: ${playerAnimal.hpBonus} | 기본 HP: ${playerAnimal.baseHp + playerAnimal.hpBonus}</p>
+                    <p>💥 스킬: ${playerAnimal.skill} (${playerAnimal.skillDamage.toLocaleString()} Dmg)</p>
+                `;
+            }
+            document.getElementById('animal-info').innerHTML = infoHTML;
+            
+            // 버튼 상태 업데이트
+            document.getElementById('attribute-gacha').disabled = money < ATTRIBUTE_COST || playerAnimal.name === '알';
+            document.getElementById('enter-battle-button').disabled = playerAnimal.name === '알';
+        }
+
+        function log(message, isPlayer = false) {
+            if (!isBattleActive) return;
+            const logElement = document.getElementById('battle-log');
+            const newEntry = document.createElement('div');
+            newEntry.innerHTML = message;
+            newEntry.style.color = isPlayer ? 'blue' : 'black';
+            logElement.prepend(newEntry);
+            logElement.scrollTop = 0;
+        }
+
+        function pickByProbability(dataArray) {
+            const totalProb = dataArray.reduce((sum, item) => sum + item.prob, 0);
+            let rand = Math.random() * totalProb;
+
+            for (const item of dataArray) {
+                if (rand < item.prob) {
+                    return item;
+                }
+                rand -= item.prob;
+            }
+            return dataArray[dataArray.length - 1]; 
+        }
+
+        // --- 4. 클리커/부화 로직 ---
+
+        function clickEgg() {
+            if (bgm && bgm.paused) {
+                bgm.play().catch(e => console.log("BGM 자동 재생 실패:", e));
+            }
+
+            const clickReward = 100; // 클릭당 고정 100 머니 획득
+            money += clickReward;
+            totalClicks += 1; 
+            
+            // 클릭 이펙트
+            document.body.style.backgroundColor = '#A0522D';
+            setTimeout(() => {
+                if (!isBattleActive) { // 배틀 중이 아닐 때만 원래 배경색으로 복귀
+                    document.body.style.backgroundColor = '#8B4513';
+                }
+            }, 50);
+
+            // 알 부화 확인
+            if (playerAnimal.name === '알' && totalClicks >= EGG_HATCH_COST) {
+                hatchEgg();
+            } else if (playerAnimal.name !== '알') {
+                 // 부화 후에는 클릭이 레벨업 (클리커 HP/공격력)에 기여
+                 playerAnimal.hpBonus += 1;
+            }
+
+            updateDisplay();
+            saveGame();
+        }
+        
+        function hatchEgg() {
+            const newAnimalData = pickByProbability(ANIMALS);
+            
+            playerAnimal.icon = newAnimalData.icon;
+            playerAnimal.name = newAnimalData.name;
+            playerAnimal.rarity = newAnimalData.rarity;
+            playerAnimal.skill = newAnimalData.skill;
+            playerAnimal.skillDamage = newAnimalData.damage;
+
+            playerAnimal.hpBonus = 0; // 레벨 초기화
+            playerAnimal.baseHp = 10;
+            playerAnimal.maxHp = 10;
+            playerAnimal.currentHp = 10;
+            playerAnimal.attribute = '없음'; // 속성 초기화
+
+            alert(`🎉 축하합니다! ${playerAnimal.icon} ${playerAnimal.name}(이/가) 부화했습니다! 이제 속성을 뽑아주세요.`);
+            updateDisplay();
+            saveGame();
+        }
+        
+        function rollAttribute() {
+            if (money < ATTRIBUTE_COST || playerAnimal.name === '알') {
+                alert('알을 부화시키거나 비용이 부족합니다. (3,000 클릭 필요)');
+                return;
+            }
+
+            money -= ATTRIBUTE_COST;
+
+            const newAttributeData = pickByProbability(ATTRIBUTES);
+            playerAnimal.attribute = newAttributeData ? newAttributeData.name : '없음';
+            
+            alert(`✨ 속성 뽑기 결과: ${playerAnimal.attribute} 속성 획득!`);
+            updateDisplay();
+            saveGame();
+        }
+
+
+        // --- 5. 배틀 로직 ---
+
+        function enterBattle() {
+            if (playerAnimal.name === '알') return;
+
+            isBattleActive = true;
+            document.getElementById('home-screen').style.display = 'none';
+            document.getElementById('battle-screen').style.display = 'flex';
+            document.body.style.backgroundColor = '#F5DEB3'; 
+
+            startBattle();
+        }
+        
+        function exitBattle() {
+            isBattleActive = false;
+            
+            const banner = document.getElementById('battle-result-banner');
+            banner.style.display = 'none';
+            
+            document.getElementById('battle-screen').style.display = 'none';
+            document.getElementById('home-screen').style.display = 'flex';
+            document.body.style.backgroundColor = '#8B4513'; 
+            
+            playerBattleCurrentHp = FIXED_BATTLE_HP; // 홈으로 복귀 시 체력 회복
+            lastSkillTime = 0;
+            isPlayerTurn = true;
+            
+            // 레벨업 보상: 배틀 승리 시 클릭 보상 증가 (여기서는 임시로 승리 시점만 처리)
+            
+            updateDisplay();
+        }
+
+        function startBattle() {
+            const randomAnimal = pickByProbability(ANIMALS);
+            aiAnimal.icon = randomAnimal.icon;
+            aiAnimal.name = randomAnimal.name + ' AI';
+            
+            aiAnimal.maxHp = FIXED_BATTLE_HP; 
+            aiAnimal.currentHp = FIXED_BATTLE_HP; 
+            
+            aiAnimal.skill = randomAnimal.skill; 
+            // AI 데미지는 플레이어 데미지의 50%로 설정
+            aiAnimal.skillDamage = Math.floor(randomAnimal.damage * 0.5); 
+
+            playerBattleCurrentHp = FIXED_BATTLE_HP; // 배틀 체력 초기화
+
+            document.getElementById('ai-icon').innerText = aiAnimal.icon;
+            document.getElementById('ai-name').innerText = aiAnimal.name;
+            document.getElementById('player-icon').innerText = playerAnimal.icon;
+            document.getElementById('player-name').innerText = playerAnimal.name;
+            
+            const skillContainer = document.getElementById('skill-buttons');
+            skillContainer.innerHTML = `<button class="skill-button" onclick="useSkill()">
+                                        ${playerAnimal.skill} (${playerAnimal.skillDamage.toLocaleString()} Dmg)
+                                        <div class="cooldown-text" id="skill-cooldown-text">쿨타임 완료</div>
+                                    </button>`;
+            
+            updateBattleUI();
+            log('새로운 상대가 나타났습니다: ' + aiAnimal.name);
+            log('전투 시작! 당신의 턴입니다.', true);
+            isPlayerTurn = true;
+        }
+
+        function updateBattleUI() {
+            // AI HP 업데이트
+            const aiPercent = (aiAnimal.currentHp / aiAnimal.maxHp) * 100;
+            document.getElementById('ai-hp-fill').style.width = Math.max(0, aiPercent) + '%';
+            document.getElementById('ai-hp-text').innerText = `HP: ${Math.max(0, aiAnimal.currentHp).toLocaleString()}/${aiAnimal.maxHp.toLocaleString()}`;
+            
+            // 플레이어 HP 업데이트
+            const playerPercent = (playerBattleCurrentHp / FIXED_BATTLE_HP) * 100;
+            document.getElementById('player-battle-hp-fill').style.width = Math.max(0, playerPercent) + '%';
+            document.getElementById('player-battle-hp-text').innerText = `HP: ${Math.max(0, playerBattleCurrentHp).toLocaleString()}/${FIXED_BATTLE_HP.toLocaleString()}`;
+
+            const skillButton = document.querySelector('.skill-button');
+            if (skillButton && isBattleActive) {
+                skillButton.disabled = !isPlayerTurn;
+            }
+
+            checkWinCondition();
+        }
+        
+        function checkWinCondition() {
+            const banner = document.getElementById('battle-result-banner');
+            
+            if (aiAnimal.currentHp <= 0 || playerBattleCurrentHp <= 0) {
+                 if (!isBattleActive) return; 
+                 isBattleActive = false; // 전투 종료
+
+                if (aiAnimal.currentHp <= 0) {
+                    // 승리 보상: AI 기본 체력의 10%를 머니로 지급
+                    const reward = Math.floor(FIXED_BATTLE_HP * 0.1); 
+                    money += reward;
+                    log(`**승리!** ${aiAnimal.name}을 물리치고 ${reward.toLocaleString()} 클릭 머니를 획득했습니다.`, true);
+
+                    banner.innerText = '⭐ 승리! ⭐';
+                    banner.className = 'win-banner';
+                } else if (playerBattleCurrentHp <= 0) {
+                    log(`**패배...** ${playerAnimal.name}이 기절했습니다.`);
+                    banner.innerText = '❌ 패배... ❌';
+                    banner.className = 'lose-banner';
+                }
+                
+                banner.style.display = 'block';
+
+                setTimeout(exitBattle, 1500); 
+                saveGame();
+            }
+        }
+        
+        function useSkill() {
+            if (!isPlayerTurn || !isBattleActive) return;
+            const now = Date.now();
+            if (now - lastSkillTime < SKILL_COOLDOWN) return;
+            
+            lastSkillTime = now;
+            const skillButton = document.querySelector('.skill-button');
+            if (skillButton) skillButton.disabled = true;
+
+            const damage = playerAnimal.skillDamage;
+            aiAnimal.currentHp = Math.max(0, aiAnimal.currentHp - damage);
+            log(`${playerAnimal.name}이(가) ${playerAnimal.skill}(으)로 ${damage.toLocaleString()}의 데미지를 주었습니다.`, true);
+            
+            updateBattleUI();
+            
+            if (aiAnimal.currentHp > 0) {
+                isPlayerTurn = false;
+                setTimeout(aiAttack, 1200); 
+            }
+        }
+
+        function aiAttack() {
+            if (!isBattleActive) return;
+
+            const damage = aiAnimal.skillDamage;
+            playerBattleCurrentHp = Math.max(0, playerBattleCurrentHp - damage); 
+            log(`${aiAnimal.name}이(가) ${aiAnimal.skill}(으)로 ${damage.toLocaleString()}의 데미지를 주었습니다.`);
+            
+            updateBattleUI();
+            
+            if (playerBattleCurrentHp > 0) {
+                isPlayerTurn = true;
+            }
+        }
+        
+        // --- 6. 타이머 (쿨타임 및 자동 저장) ---
+        
+        setInterval(saveGame, 10000); // 10초마다 자동 저장
+
+        setInterval(function() {
+            if (!isBattleActive || !isPlayerTurn) return;
+
+            const now = Date.now();
+            const skillButton = document.querySelector('.skill-button');
+            const cooldownText = document.getElementById('skill-cooldown-text');
+            
+            if (skillButton) {
+                const elapsed = now - lastSkillTime;
+                if (elapsed < SKILL_COOLDOWN) {
+                    skillButton.disabled = true;
+                    const remaining = ((SKILL_COOLDOWN - elapsed) / 1000).toFixed(1);
+                    if (cooldownText) cooldownText.innerText = `쿨타임: ${remaining}s`;
+                } else {
+                    skillButton.disabled = false;
+                    if (cooldownText) cooldownText.innerText = `쿨타임 완료`;
+                }
+            }
+        }, 100); 
+    </script>
+</body>
+</html>
